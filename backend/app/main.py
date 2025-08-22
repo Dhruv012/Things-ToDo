@@ -1,0 +1,35 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
+from .routers import todos
+from .database import get_prisma, disconnect_prisma
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await get_prisma()
+    yield
+    await disconnect_prisma()
+
+
+app = FastAPI(
+    title="Todo API",
+    description="A simple Todo API built with FastAPI",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(todos.router, prefix="/api", tags=["todos"])
+
+
+@app.get("/")
+async def root():
+    return {"message": "Todo API is running successfully!"}

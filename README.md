@@ -1,55 +1,81 @@
-## Soma Capital Technical Assessment
+# Todo App
 
-This is a technical assessment as part of the interview process for Soma Capital.
+A full-stack todo application built for the Soma Capital technical assessment.
 
-> [!IMPORTANT]  
-> You will need a Pexels API key to complete the technical assessment portion of the application. You can sign up for a free API key at https://www.pexels.com/api/  
+## Requirements
 
-To begin, clone this repository to your local machine.
+- Node.js 18+
+- Python 3.8+
+- [uv](https://github.com/astral-sh/uv) Python package manager
 
-## Development
-
-This is a [NextJS](https://nextjs.org) app, with a SQLite based backend, intended to be run with the LTS version of Node.
-
-To run the development server:
+## Setup
 
 ```bash
-npm i
+# Install uv (macOS/Linux)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Install dependencies
+npm run setup
+
+# Start both frontend and backend
 npm run dev
 ```
 
-## Task:
+The app runs at:
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:8000  
+- API docs: http://localhost:8000/docs
 
-Modify the code to add support for due dates, image previews, and task dependencies.
+## Architecture
 
-### Part 1: Due Dates 
+**Backend**: FastAPI + SQLite + Prisma ORM
+**Frontend**: Next.js + TypeScript + Tailwind CSS
 
-When a new task is created, users should be able to set a due date.
+```
+backend/
+├── app/models/     # Pydantic models
+├── app/routers/    # API endpoints
+├── prisma/         # Database schema & migrations
+└── dev.py          # Development server
 
-When showing the task list is shown, it must display the due date, and if the date is past the current time, the due date should be in red.
+frontend/
+├── app/page.tsx    # Main UI component
+└── package.json
+```
 
-### Part 2: Image Generation 
+## Features
 
-When a todo is created, search for and display a relevant image to visualize the task to be done. 
+### Part 1: Due Dates ✓
+- DateTime input with timezone handling
+- Visual indicators for overdue items
+- Real-time overdue status calculation
 
-To do this, make a request to the [Pexels API](https://www.pexels.com/api/) using the task description as a search query. Display the returned image to the user within the appropriate todo item. While the image is being loaded, indicate a loading state.
+### Part 2: Image Generation (TODO)
+- Pexels API integration for task visualization
+- Loading states during image fetch
 
-You will need to sign up for a free Pexels API key to make the fetch request. 
+### Part 3: Task Dependencies (TODO)  
+- Multi-task dependency support
+- Circular dependency prevention
+- Critical path visualization
+- Dependency graph display
 
-### Part 3: Task Dependencies
+## API Endpoints
 
-Implement a task dependency system that allows tasks to depend on other tasks. The system must:
+- `GET /api/todos` - List all todos
+- `POST /api/todos` - Create new todo
+- `DELETE /api/todos/{id}` - Delete todo
 
-1. Allow tasks to have multiple dependencies
-2. Prevent circular dependencies
-3. Show the critical path
-4. Calculate the earliest possible start date for each task based on its dependencies
-5. Visualize the dependency graph
+## Development
 
-## Submission:
+```bash
+# Backend only
+npm run dev:backend
 
-1. Add a new "Solution" section to this README with a description and screenshot or recording of your solution. 
-2. Push your changes to a public GitHub repository.
-3. Submit a link to your repository in the application form.
+# Frontend only  
+npm run dev:frontend
 
-Thanks for your time and effort. We'll be in touch soon!
+# Database operations
+cd backend && uv run prisma generate
+cd backend && uv run prisma db push
+```
