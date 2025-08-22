@@ -1,11 +1,14 @@
 from pydantic import BaseModel, computed_field, field_validator
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Optional, List
+from ..constants import VALID_TASK_STATUSES, TASK_STATUS_PENDING
 
 
 class TodoCreate(BaseModel):
     title: str
     dueDate: Optional[datetime] = None
+    estimatedDuration: Optional[int] = None  # hours
+    dependencies: List[int] = []  # List of task IDs this depends on
     
     @field_validator('title')
     @classmethod
@@ -13,6 +16,28 @@ class TodoCreate(BaseModel):
         if not v.strip():
             raise ValueError('Title is required')
         return v.strip()
+    
+    @field_validator('estimatedDuration')
+    @classmethod
+    def validate_duration(cls, v: Optional[int]) -> Optional[int]:
+        if v is not None and v <= 0:
+            raise ValueError('Duration must be positive')
+        return v
+
+
+class TodoUpdate(BaseModel):
+    title: Optional[str] = None
+    dueDate: Optional[datetime] = None
+    estimatedDuration: Optional[int] = None
+    status: Optional[str] = None
+    dependencies: Optional[List[int]] = None
+    
+    @field_validator('status')
+    @classmethod
+    def validate_status(cls, v: Optional[str]) -> Optional[str]:
+        if v and v not in VALID_TASK_STATUSES:
+            raise ValueError(f'Status must be one of: {", ".join(VALID_TASK_STATUSES)}')
+        return v
 
 
 class TodoResponse(BaseModel):
@@ -20,7 +45,15 @@ class TodoResponse(BaseModel):
     title: str
     dueDate: Optional[datetime] = None
     imageUrl: Optional[str] = None
+    estimatedDuration: Optional[int] = None
+    status: str = TASK_STATUS_PENDING
+    earliestStartDate: Optional[datetime] = None
     createdAt: datetime
+    
+    # Dependency information
+    dependencies: List[int] = []  # Task IDs this depends on
+    dependents: List[int] = []    # Task IDs that depend on this
+    isOnCriticalPath: bool = False
 
     @computed_field
     @property
@@ -38,3 +71,26 @@ class TodoResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class DependencyCreate(BaseModel):
+    dependsOn: int
+    
+    @field_validator('dependsOn')
+    @classmethod
+    def validate_depends_on(cls, v: int) -> int:
+        if v <= 0:
+            raise ValueError('dependsOn must be a valid task ID')
+        return v
+
+
+class CriticalPathResponse(BaseModel):
+    criticalPath: List[int]  # Task IDs in critical path order
+    totalDuration: int       # Total hours for critical path
+    tasks: List[TodoResponse]
+
+
+class DependencyGraphResponse(BaseModel):
+    nodes: List[TodoResponse]
+    edges: List[dict]  # [{"from": task_id, "to": task_id}]
+    criticalPath: List[int]

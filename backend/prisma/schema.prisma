@@ -8,9 +8,31 @@ datasource db {
 }
 
 model Todo {
-  id        Int       @id @default(autoincrement())
-  title     String
-  dueDate   DateTime?
-  imageUrl  String?
-  createdAt DateTime  @default(now())
+  id                 Int       @id @default(autoincrement())
+  title              String
+  dueDate            DateTime?
+  imageUrl           String?
+  estimatedDuration  Int?      // Duration in hours
+  status             String    @default("pending") // pending, in_progress, completed
+  earliestStartDate  DateTime?
+  createdAt          DateTime  @default(now())
+  
+  // Dependency relationships
+  dependencies       TaskDependency[] @relation("TaskDependencies")
+  dependents         TaskDependency[] @relation("DependentTasks")
+}
+
+model TaskDependency {
+  id        Int      @id @default(autoincrement())
+  taskId    Int      // The task that has the dependency
+  dependsOn Int      // The task it depends on
+  createdAt DateTime @default(now())
+  
+  // Relations
+  task      Todo     @relation("TaskDependencies", fields: [taskId], references: [id], onDelete: Cascade)
+  dependsOnTask Todo @relation("DependentTasks", fields: [dependsOn], references: [id], onDelete: Cascade)
+  
+  @@unique([taskId, dependsOn]) // Prevent duplicate dependencies
+  @@index([taskId])
+  @@index([dependsOn])
 }

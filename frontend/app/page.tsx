@@ -1,31 +1,9 @@
 "use client"
 import { useState, useEffect } from 'react';
-
-interface Todo {
-  id: number;
-  title: string;
-  dueDate?: string;
-  imageUrl?: string;
-  createdAt: string;
-  isOverdue: boolean;
-}
-
-interface TodoData {
-  title: string;
-  dueDate?: string;
-}
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
-
-const formatDate = (dateString: string) => {
-  return new Date(dateString).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit'
-  });
-};
+import DependencyGraph from './components/DependencyGraph';
+import { Todo, TodoData } from './lib/types';
+import { API_BASE_URL } from './lib/constants';
+import { formatDate } from './lib/utils';
 
 // Image component with loading state
 function TodoImage({ imageUrl, title }: { imageUrl?: string; title: string }) {
@@ -77,9 +55,12 @@ function TodoImage({ imageUrl, title }: { imageUrl?: string; title: string }) {
 export default function Home() {
   const [newTodo, setNewTodo] = useState('');
   const [newDueDate, setNewDueDate] = useState('');
+  const [newDuration, setNewDuration] = useState('');
+  const [selectedDependencies, setSelectedDependencies] = useState<number[]>([]);
   const [todos, setTodos] = useState<Todo[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isCreatingTodo, setIsCreatingTodo] = useState(false);
+  const [showGraph, setShowGraph] = useState(false);
 
   useEffect(() => {
     fetchTodos();
@@ -102,9 +83,17 @@ export default function Home() {
   const handleAddTodo = async () => {
     if (!newTodo.trim() || isCreatingTodo) return;
     
-    const todoData: TodoData = { title: newTodo.trim() };
+    const todoData: TodoData = { 
+      title: newTodo.trim(),
+      dependencies: selectedDependencies
+    };
+    
     if (newDueDate) {
       todoData.dueDate = new Date(newDueDate).toISOString();
+    }
+    
+    if (newDuration && parseInt(newDuration) > 0) {
+      todoData.estimatedDuration = parseInt(newDuration);
     }
     
     setIsCreatingTodo(true);
@@ -118,6 +107,8 @@ export default function Home() {
       if (res.ok) {
         setNewTodo('');
         setNewDueDate('');
+        setNewDuration('');
+        setSelectedDependencies([]);
         fetchTodos();
       }
     } catch (error) {
@@ -136,18 +127,44 @@ export default function Home() {
     }
   };
 
+  const handleUpdateStatus = async (id: number, status: 'pending' | 'in_progress' | 'completed') => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/todos/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) fetchTodos();
+    } catch (error) {
+      console.error('Error updating todo status:', error);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-purple-50">
       {/* Header */}
       <div className="bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-4xl mx-auto px-6 py-4">
-          <div className="flex items-center space-x-3">
-            <div className="w-8 h-8 bg-gradient-to-br from-violet-600 to-purple-700 rounded-lg flex items-center justify-center">
-              <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <div className="w-8 h-8 bg-gradient-to-br from-violet-600 to-purple-700 rounded-lg flex items-center justify-center">
+                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </div>
+              <h1 className="text-2xl font-bold text-gray-900">Todo App</h1>
             </div>
-            <h1 className="text-2xl font-bold text-gray-900">Todo App</h1>
+            
+            {/* Graph View Button */}
+            <button
+              onClick={() => setShowGraph(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-violet-600 to-purple-600 text-white font-medium rounded-lg hover:from-violet-700 hover:to-purple-700 transition-all duration-200 shadow-sm hover:shadow-md"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              Dependency Graph
+            </button>
           </div>
         </div>
       </div>
@@ -185,21 +202,73 @@ export default function Home() {
               </button>
             </div>
             
-            <div className="flex items-center gap-3">
-              <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              <input
-                type="datetime-local"
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-violet-500 outline-none transition-colors text-gray-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                value={newDueDate}
-                onChange={(e) => setNewDueDate(e.target.value)}
-                disabled={isCreatingTodo}
-              />
-              <span className="text-sm text-gray-500">
-                {isCreatingTodo ? 'Creating task with image...' : 'Optional due date'}
-              </span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Due Date */}
+              <div className="flex items-center gap-3">
+                <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <input
+                  type="datetime-local"
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-violet-500 outline-none transition-colors text-gray-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  value={newDueDate}
+                  onChange={(e) => setNewDueDate(e.target.value)}
+                  disabled={isCreatingTodo}
+                  placeholder="Due date"
+                />
+              </div>
+
+              {/* Estimated Duration */}
+              <div className="flex items-center gap-3">
+                <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <input
+                  type="number"
+                  min="1"
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-violet-500 outline-none transition-colors text-gray-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  value={newDuration}
+                  onChange={(e) => setNewDuration(e.target.value)}
+                  disabled={isCreatingTodo}
+                  placeholder="Hours to complete"
+                />
+              </div>
             </div>
+
+            {/* Dependencies */}
+            {todos.length > 0 && (
+              <div className="space-y-2">
+                <label className="flex items-center gap-3 text-sm font-medium text-gray-700">
+                  <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  Dependencies (tasks that must be completed first)
+                </label>
+                <div className="max-h-32 overflow-y-auto border border-gray-200 rounded-lg p-2 space-y-1">
+                  {todos.filter(todo => todo.status !== 'completed').map((todo) => (
+                    <label key={todo.id} className="flex items-center space-x-2 p-2 hover:bg-gray-50 rounded cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedDependencies.includes(todo.id)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedDependencies([...selectedDependencies, todo.id]);
+                          } else {
+                            setSelectedDependencies(selectedDependencies.filter(id => id !== todo.id));
+                          }
+                        }}
+                        disabled={isCreatingTodo}
+                        className="rounded border-gray-300 text-violet-600 focus:ring-violet-500"
+                      />
+                      <span className="text-sm text-gray-700 flex-1">{todo.title}</span>
+                      {todo.estimatedDuration && (
+                        <span className="text-xs text-gray-500">{todo.estimatedDuration}h</span>
+                      )}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -257,41 +326,142 @@ export default function Home() {
                     
                     {/* Content Section */}
                     <div className="flex-1 min-w-0">
-                      <h3 className="text-lg font-medium text-gray-900 mb-2">
-                        {todo.title}
-                      </h3>
-                      
-                      {todo.dueDate && (
-                        <div className="flex items-center gap-2">
-                          <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                          </svg>
-                          <span className={`text-sm font-medium ${
-                            todo.isOverdue 
-                              ? 'text-red-600' 
-                              : 'text-gray-600'
+                      <div className="flex items-start justify-between mb-2">
+                        <h3 className="text-lg font-medium text-gray-900">
+                          {todo.title}
+                        </h3>
+                        <div className="flex items-center gap-2 ml-4">
+                          {/* Status Badge */}
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            todo.status === 'completed' 
+                              ? 'bg-green-100 text-green-800'
+                              : todo.status === 'in_progress'
+                              ? 'bg-blue-100 text-blue-800' 
+                              : 'bg-gray-100 text-gray-800'
                           }`}>
-                            Due {formatDate(todo.dueDate)}
+                            {todo.status === 'in_progress' ? 'In Progress' : todo.status.charAt(0).toUpperCase() + todo.status.slice(1)}
                           </span>
                           
-                          {todo.isOverdue && (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                              Overdue
+                          {/* Critical Path Indicator */}
+                          {todo.isOnCriticalPath && (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                              <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                              </svg>
+                              Critical Path
                             </span>
                           )}
                         </div>
-                      )}
+                      </div>
+                      
+                      <div className="space-y-2">
+                        {/* Due Date */}
+                        {todo.dueDate && (
+                          <div className="flex items-center gap-2">
+                            <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                            <span className={`text-sm font-medium ${
+                              todo.isOverdue 
+                                ? 'text-red-600' 
+                                : 'text-gray-600'
+                            }`}>
+                              Due {formatDate(todo.dueDate)}
+                            </span>
+                            
+                            {todo.isOverdue && (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                Overdue
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Duration and Timeline */}
+                        <div className="flex items-center gap-4 text-sm text-gray-600">
+                          {todo.estimatedDuration && (
+                            <div className="flex items-center gap-1">
+                              <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                              </svg>
+                              <span>{todo.estimatedDuration}h duration</span>
+                            </div>
+                          )}
+                          
+                          {todo.earliestStartDate && (
+                            <div className="flex items-center gap-1">
+                              <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                              </svg>
+                              <span>Earliest start: {formatDate(todo.earliestStartDate)}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Dependencies */}
+                        {todo.dependencies.length > 0 && (
+                          <div className="flex items-center gap-2">
+                            <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                            <span className="text-sm text-gray-600">
+                              Depends on {todo.dependencies.length} task{todo.dependencies.length !== 1 ? 's' : ''}
+                            </span>
+                            <div className="flex gap-1">
+                              {todo.dependencies.slice(0, 3).map((depId) => {
+                                const depTask = todos.find(t => t.id === depId);
+                                return depTask ? (
+                                  <span key={depId} className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-700">
+                                    {depTask.title.length > 15 ? depTask.title.substring(0, 15) + '...' : depTask.title}
+                                  </span>
+                                ) : null;
+                              })}
+                              {todo.dependencies.length > 3 && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-700">
+                                  +{todo.dependencies.length - 3} more
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Dependents */}
+                        {todo.dependents.length > 0 && (
+                          <div className="flex items-center gap-2">
+                            <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                            </svg>
+                            <span className="text-sm text-gray-600">
+                              Blocks {todo.dependents.length} task{todo.dependents.length !== 1 ? 's' : ''}
+                            </span>
+                          </div>
+                        )}
+                      </div>
                     </div>
                     
-                    {/* Delete Button */}
-                    <button
-                      onClick={() => handleDeleteTodo(todo.id)}
-                      className="ml-4 p-2 text-gray-400 hover:text-red-600 transition-colors duration-200 rounded-lg hover:bg-red-50"
-                    >
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                    </button>
+                    {/* Actions */}
+                    <div className="flex flex-col gap-2 ml-4">
+                      {/* Status Selector */}
+                      <select
+                        value={todo.status}
+                        onChange={(e) => handleUpdateStatus(todo.id, e.target.value as 'pending' | 'in_progress' | 'completed')}
+                        className="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-2 focus:ring-violet-500 focus:border-violet-500 outline-none"
+                      >
+                        <option value="pending">Pending</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="completed">Completed</option>
+                      </select>
+                      
+                      {/* Delete Button */}
+                      <button
+                        onClick={() => handleDeleteTodo(todo.id)}
+                        className="p-2 text-gray-400 hover:text-red-600 transition-colors duration-200 rounded-lg hover:bg-red-50"
+                      >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))
@@ -299,6 +469,11 @@ export default function Home() {
           </div>
         )}
       </div>
+      
+      {/* Dependency Graph Modal */}
+      {showGraph && (
+        <DependencyGraph onClose={() => setShowGraph(false)} />
+      )}
     </div>
   );
 }
