@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from typing import List
 from ..models.todo import TodoCreate, TodoResponse
 from ..database import get_prisma
+from ..services.pexels import pexels_service
 from prisma import Prisma
 
 router = APIRouter()
@@ -19,7 +20,14 @@ async def get_todos(prisma: Prisma = Depends(get_prisma)):
 @router.post("/todos", response_model=TodoResponse)
 async def create_todo(todo: TodoCreate, prisma: Prisma = Depends(get_prisma)):
     try:
-        created_todo = await prisma.todo.create(data=todo.model_dump())
+        # Fetch image from Pexels based on title
+        image_url = await pexels_service.search_image(todo.title)
+        
+        # Create todo data with image URL
+        todo_data = todo.model_dump()
+        todo_data['imageUrl'] = image_url
+        
+        created_todo = await prisma.todo.create(data=todo_data)
         return TodoResponse.model_validate(created_todo)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

@@ -19,6 +19,7 @@ class TodoResponse(BaseModel):
     id: int
     title: str
     dueDate: Optional[datetime] = None
+    imageUrl: Optional[str] = None
     createdAt: datetime
 
     @computed_field
