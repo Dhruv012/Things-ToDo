@@ -1,8 +1,9 @@
 "use client"
 import React, { useState } from 'react';
-import { Todo, TodoData } from '../lib/types';
-import { API_BASE_URL } from '../lib/constants';
+import { Todo, TodoData, TodoUpdateData, Status } from '../lib/types';
+import { makeApiRequest, getStatusStyles, getStatusDisplayName } from '../lib/utils';
 import { formatDate } from '../lib/utils';
+import StatusBadge from './StatusBadge';
 
 interface EditTodoModalProps {
   todo: Todo;
@@ -17,7 +18,7 @@ const EditTodoModal: React.FC<EditTodoModalProps> = ({ todo, todos, onClose, onU
     todo.dueDate ? new Date(todo.dueDate).toISOString().slice(0, 16) : ''
   );
   const [duration, setDuration] = useState(todo.estimatedDuration?.toString() || '');
-  const [status, setStatus] = useState(todo.status);
+  const [status, setStatus] = useState<Status>(todo.status);
   const [selectedDependencies, setSelectedDependencies] = useState<number[]>(todo.dependencies);
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,29 +39,18 @@ const EditTodoModal: React.FC<EditTodoModalProps> = ({ todo, todos, onClose, onU
       return;
     }
 
-    const updateData: Partial<TodoData & { status: string }> = {
+    const updateData: TodoUpdateData = {
       title: title.trim(),
       status,
-      dependencies: selectedDependencies
+      dependencies: selectedDependencies,
+      dueDate: dueDate ? new Date(dueDate).toISOString() : null,
+      estimatedDuration: duration && parseInt(duration) > 0 ? parseInt(duration) : null
     };
-
-    if (dueDate) {
-      updateData.dueDate = new Date(dueDate).toISOString();
-    } else {
-      updateData.dueDate = null as any;
-    }
-
-    if (duration && parseInt(duration) > 0) {
-      updateData.estimatedDuration = parseInt(duration);
-    } else {
-      updateData.estimatedDuration = null as any;
-    }
 
     setIsUpdating(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/todos/${todo.id}`, {
+      const response = await makeApiRequest(`/todos/${todo.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updateData),
       });
 
@@ -150,7 +140,7 @@ const EditTodoModal: React.FC<EditTodoModalProps> = ({ todo, todos, onClose, onU
             </label>
             <select
               value={status}
-              onChange={(e) => setStatus(e.target.value as 'pending' | 'in_progress' | 'completed')}
+              onChange={(e) => setStatus(e.target.value as Status)}
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-violet-500 outline-none transition-colors"
               disabled={isUpdating}
             >
@@ -210,15 +200,7 @@ const EditTodoModal: React.FC<EditTodoModalProps> = ({ todo, todos, onClose, onU
                     <div className="flex-1 min-w-0">
                       <div className="text-sm text-gray-900 truncate">{availableTodo.title}</div>
                       <div className="flex items-center gap-2 text-xs text-gray-500">
-                        <span className={`px-2 py-0.5 rounded-full font-medium ${
-                          availableTodo.status === 'completed'
-                            ? 'bg-green-100 text-green-800'
-                            : availableTodo.status === 'in_progress'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-gray-100 text-gray-800'
-                        }`}>
-                          {availableTodo.status === 'in_progress' ? 'In Progress' : availableTodo.status.charAt(0).toUpperCase() + availableTodo.status.slice(1)}
-                        </span>
+                        <StatusBadge status={availableTodo.status} />
                         {availableTodo.estimatedDuration && (
                           <span>{availableTodo.estimatedDuration}h</span>
                         )}

@@ -1,7 +1,10 @@
 from pydantic import BaseModel, computed_field, field_validator
 from datetime import datetime, timezone
 from typing import Optional, List
-from ..constants import VALID_TASK_STATUSES, TASK_STATUS_PENDING
+from ..constants import (
+    VALID_TASK_STATUSES, TASK_STATUS_PENDING, MAX_TITLE_LENGTH, 
+    MAX_ESTIMATED_DURATION, ERROR_TITLE_REQUIRED, ERROR_DURATION_POSITIVE
+)
 
 
 class TodoCreate(BaseModel):
@@ -13,15 +16,20 @@ class TodoCreate(BaseModel):
     @field_validator('title')
     @classmethod
     def validate_title(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError('Title is required')
+        if not v or not v.strip():
+            raise ValueError(ERROR_TITLE_REQUIRED)
+        if len(v.strip()) > MAX_TITLE_LENGTH:
+            raise ValueError(f"Title must be {MAX_TITLE_LENGTH} characters or less")
         return v.strip()
     
     @field_validator('estimatedDuration')
     @classmethod
     def validate_duration(cls, v: Optional[int]) -> Optional[int]:
-        if v is not None and v <= 0:
-            raise ValueError('Duration must be positive')
+        if v is not None:
+            if v <= 0:
+                raise ValueError(ERROR_DURATION_POSITIVE)
+            if v > MAX_ESTIMATED_DURATION:
+                raise ValueError(f"Duration cannot exceed {MAX_ESTIMATED_DURATION} hours")
         return v
 
 

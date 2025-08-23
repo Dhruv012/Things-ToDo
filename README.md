@@ -50,11 +50,11 @@ frontend/
 - Visual indicators for overdue items
 - Real-time overdue status calculation
 
-### Part 2: Image Generation (TODO)
+### Part 2: Image Generation ✓
 - Pexels API integration for task visualization
 - Loading states during image fetch
 
-### Part 3: Task Dependencies (TODO)  
+### Part 3: Task Dependencies ✓
 - Multi-task dependency support
 - Circular dependency prevention
 - Critical path visualization

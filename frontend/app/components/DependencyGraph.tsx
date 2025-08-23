@@ -18,7 +18,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Todo, GraphData } from '../lib/types';
-import { API_BASE_URL } from '../lib/constants';
+import { makeApiRequest } from '../lib/utils';
 
 // Custom Node Component
 const TaskNode = ({ data }: { data: any }) => {
@@ -107,7 +107,7 @@ const DependencyGraphContent: React.FC<DependencyGraphProps> = ({ onClose }) => 
   useEffect(() => {
     const fetchGraphData = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/todos/graph`);
+        const response = await makeApiRequest('/todos/graph');
         if (!response.ok) throw new Error('Failed to fetch graph data');
         
         const graphData: GraphData = await response.json();
@@ -186,8 +186,8 @@ const DependencyGraphContent: React.FC<DependencyGraphProps> = ({ onClose }) => 
           },
         }));
         
-        setNodes(flowNodes as any);
-        setEdges(flowEdges as any);
+        setNodes(flowNodes);
+        setEdges(flowEdges);
         setLoading(false);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load graph');
@@ -237,7 +237,7 @@ const DependencyGraphContent: React.FC<DependencyGraphProps> = ({ onClose }) => 
         <Controls />
         <MiniMap 
           nodeColor={(node) => {
-            const todo = (node.data as any)?.todo;
+            const todo = node.data?.todo as Todo;
             if (todo?.isOnCriticalPath) return '#f59e0b';
             if (todo?.status === 'completed') return '#10b981';
             if (todo?.status === 'in_progress') return '#3b82f6';

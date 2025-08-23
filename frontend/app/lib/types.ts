@@ -20,6 +20,16 @@ export interface TodoData {
   dependencies: number[];
 }
 
+export interface TodoUpdateData {
+  title?: string;
+  dueDate?: string | null;
+  estimatedDuration?: number | null;
+  status?: 'pending' | 'in_progress' | 'completed';
+  dependencies?: number[];
+}
+
+export type Status = 'pending' | 'in_progress' | 'completed';
+
 export interface GraphData {
   nodes: Todo[];
   edges: Array<{from: number; to: number}>;

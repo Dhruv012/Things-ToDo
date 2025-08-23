@@ -1,7 +1,8 @@
 from typing import Dict, List, Set, Optional, Tuple
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 import logging
 from ..models.todo import TodoResponse, CriticalPathResponse, DependencyGraphResponse
+from ..constants import ERROR_CIRCULAR_DEPENDENCY
 from ..utils.todo import create_todo_response, create_todo_responses
 from prisma import Prisma
 
@@ -19,7 +20,7 @@ class DependencyService:
         
         # Check if dependency would create a cycle
         if await self._would_create_cycle(task_id, depends_on):
-            raise ValueError("Adding this dependency would create a circular dependency")
+            raise ValueError(ERROR_CIRCULAR_DEPENDENCY)
         
         # Check if dependency already exists
         existing = await self.prisma.taskdependency.find_first(
@@ -204,45 +205,66 @@ class DependencyService:
         visited.remove(node)
         return max_path, sum(graph.get(t, {}).get('duration', 1) for t in max_path)
     
+
+
     async def _calculate_earliest_start_dates(self):
-        """Calculate and update earliest start dates for all tasks"""
-        graph = await self._build_dependency_graph()
+        """Calculate earliest start dates: dependent tasks start exactly when dependencies are due"""
+        todos = await self.prisma.todo.find_many(
+            include={
+                "dependencies": True,
+                "dependents": True
+            }
+        )
         
-        # Topological sort to process tasks in dependency order
-        in_degree = {task_id: len(data['dependencies']) for task_id, data in graph.items()}
-        queue = [task_id for task_id, degree in in_degree.items() if degree == 0]
-        earliest_dates = {}
+        if not todos:
+            return
         
-        # Set start date for tasks with no dependencies
-        base_date = datetime.now()
-        for task_id in queue:
-            earliest_dates[task_id] = base_date
+        task_map = {todo.id: todo for todo in todos}
+        calculated_dates = {}
         
-        # Process tasks in topological order
-        while queue:
-            current = queue.pop(0)
+        # Default start time is now (timezone-aware UTC)
+        now = datetime.now(timezone.utc)
+        
+        def calculate_task_start(task_id: int) -> datetime:
+            if task_id in calculated_dates:
+                return calculated_dates[task_id]
             
-            # Find all tasks that depend on current task
-            for task_id, data in graph.items():
-                if current in data['dependencies']:
-                    # Calculate earliest start date
-                    latest_dependency_end = base_date
-                    for dep_id in data['dependencies']:
-                        if dep_id in earliest_dates:
-                            dep_duration = graph.get(dep_id, {}).get('duration', 1)
-                            dep_end = earliest_dates[dep_id] + timedelta(hours=dep_duration)
-                            if dep_end > latest_dependency_end:
-                                latest_dependency_end = dep_end
-                    
-                    earliest_dates[task_id] = latest_dependency_end
-                    
-                    # Update in-degree and add to queue if ready
-                    in_degree[task_id] -= 1
-                    if in_degree[task_id] == 0 and task_id not in queue:
-                        queue.append(task_id)
+            task = task_map.get(task_id)
+            if not task:
+                return now
+            
+            dependencies = [dep.dependsOn for dep in (task.dependencies or [])]
+            
+            if not dependencies:
+                # No dependencies - can start now
+                task_start = now
+            else:
+                # Start when the latest dependency is due
+                latest_due = now
+                
+                for dep_id in dependencies:
+                    dep_task = task_map.get(dep_id)
+                    if dep_task and dep_task.dueDate:
+                        # Start exactly when dependency is due
+                        if dep_task.dueDate > latest_due:
+                            latest_due = dep_task.dueDate
+                    else:
+                        # No due date - use recursive calculation
+                        dep_start = calculate_task_start(dep_id)
+                        if dep_start > latest_due:
+                            latest_due = dep_start
+                
+                task_start = latest_due
+            
+            calculated_dates[task_id] = task_start
+            return task_start
         
-        # Update database with calculated dates
-        for task_id, earliest_date in earliest_dates.items():
+        # Calculate start dates for all tasks
+        for todo in todos:
+            calculate_task_start(todo.id)
+        
+        # Update database
+        for task_id, earliest_date in calculated_dates.items():
             await self.prisma.todo.update(
                 where={"id": task_id},
                 data={"earliestStartDate": earliest_date}

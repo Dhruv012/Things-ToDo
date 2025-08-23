@@ -17,24 +17,17 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Todo API",
-    description="A simple Todo API built with FastAPI",
+    title="Soma Capital - Todo API",
+    description="A simple Todo API built with FastAPI for Soma Capital",
     version="1.0.0",
     lifespan=lifespan
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000", 
-        "http://localhost:3001", 
-        "http://localhost:3002", 
-        "http://127.0.0.1:3000",
-        "http://127.0.0.1:3001", 
-        "http://127.0.0.1:3002"
-    ],
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
